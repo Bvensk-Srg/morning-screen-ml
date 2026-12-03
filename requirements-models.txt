@@ -1,0 +1,6 @@
+# Extra packages for generate_data.py, models/*.py and build_excel.py (the app itself only needs requirements.txt)
+-r requirements.txt
+scikit-learn==1.9.1
+matplotlib==3.11.2
+tabulate==0.10.0
+openpyxl==3.1.5

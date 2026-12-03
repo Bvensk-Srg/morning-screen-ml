@@ -1,0 +1,36 @@
+rival_model_id,matched_model_id,brand,category,model_name,capacity,capacity_unit,energy_class,noise_db,warranty_years,list_price_try
+RV-BOS-WM-01,ARC-WM-01,Bosch,Washing Machine,Bosch WM-8X,8,kg,C,77,2,27399
+RV-SAM-WM-02,ARC-WM-02,Samsung,Washing Machine,Samsung WM-9E,9,kg,C,77,3,32599
+RV-LG-WM-03,ARC-WM-03,LG,Washing Machine,LG WM-10X,10,kg,B,73,2,42999
+RV-VES-WM-04,ARC-WM-04,Vestel,Washing Machine,Vestel WM-11S,11,kg,A,70,2,36899
+RV-BOS-WM-05,BEK-WM-01,Bosch,Washing Machine,Bosch WM-8X,8,kg,C,76,2,23799
+RV-SAM-WM-06,BEK-WM-02,Samsung,Washing Machine,Samsung WM-9E,9,kg,B,72,3,29299
+RV-LG-WM-07,BEK-WM-03,LG,Washing Machine,LG WM-10X,10,kg,C,71,2,35899
+RV-VES-DR-08,ARC-DR-01,Vestel,Dryer,Vestel DR-8X,8,kg,D,64,2,25699
+RV-BOS-DR-09,ARC-DR-02,Bosch,Dryer,Bosch DR-9X,9,kg,B,62,2,45599
+RV-SAM-DR-10,ARC-DR-03,Samsung,Dryer,Samsung DR-10E,10,kg,B,59,2,56199
+RV-LG-DR-11,BEK-DR-01,LG,Dryer,LG DR-8E,8,kg,D,66,2,27699
+RV-VES-DR-12,BEK-DR-02,Vestel,Dryer,Vestel DR-10S,10,kg,C,64,2,33799
+RV-BOS-RF-13,ARC-RF-01,Bosch,Refrigerator,Bosch RF-420X,420,L,C,42,2,38299
+RV-SAM-RF-14,ARC-RF-02,Samsung,Refrigerator,Samsung RF-480E,480,L,C,41,2,55399
+RV-LG-RF-15,ARC-RF-03,LG,Refrigerator,LG RF-590S,590,L,B,36,2,74999
+RV-VES-RF-16,ARC-RF-04,Vestel,Refrigerator,Vestel RF-640S,640,L,A,33,2,78599
+RV-BOS-RF-17,BEK-RF-01,Bosch,Refrigerator,Bosch RF-420S,420,L,D,41,2,31999
+RV-SAM-RF-18,BEK-RF-02,Samsung,Refrigerator,Samsung RF-540E,540,L,C,39,2,52599
+RV-LG-RF-19,BEK-RF-03,LG,Refrigerator,LG RF-590S,590,L,A,35,2,74299
+RV-VES-DW-20,ARC-DW-01,Vestel,Dishwasher,Vestel DW-12E,12,place settings,D,53,2,19199
+RV-BOS-DW-21,ARC-DW-02,Bosch,Dishwasher,Bosch DW-14S,14,place settings,C,44,2,39299
+RV-SAM-DW-22,ARC-DW-03,Samsung,Dishwasher,Samsung DW-15S,15,place settings,B,40,2,46799
+RV-LG-DW-23,BEK-DW-01,LG,Dishwasher,LG DW-12E,12,place settings,D,49,2,21199
+RV-VES-DW-24,BEK-DW-02,Vestel,Dishwasher,Vestel DW-13X,13,place settings,C,44,2,23099
+RV-BOS-DW-25,BEK-DW-03,Bosch,Dishwasher,Bosch DW-14X,14,place settings,B,47,2,36699
+RV-SAM-OV-26,ARC-OV-01,Samsung,Oven,Samsung OV-66E,66,L,D,52,2,20399
+RV-LG-OV-27,ARC-OV-02,LG,Oven,LG OV-72X,72,L,C,45,2,34099
+RV-VES-OV-28,ARC-OV-03,Vestel,Oven,Vestel OV-80E,80,L,A,45,2,35499
+RV-BOS-OV-29,BEK-OV-01,Bosch,Oven,Bosch OV-66E,66,L,D,54,2,19199
+RV-SAM-OV-30,BEK-OV-02,Samsung,Oven,Samsung OV-72E,72,L,C,48,2,31199
+RV-LG-AC-31,ARC-AC-01,LG,Air Conditioner,LG AC-9000E,9000,BTU,C,27,2,21599
+RV-VES-AC-32,ARC-AC-02,Vestel,Air Conditioner,Vestel AC-18000S,18000,BTU,C,22,2,34099
+RV-BOS-AC-33,ARC-AC-03,Bosch,Air Conditioner,Bosch AC-24000X,24000,BTU,A,19,2,65699
+RV-SAM-AC-34,BEK-AC-01,Samsung,Air Conditioner,Samsung AC-9000E,9000,BTU,C,29,2,19999
+RV-LG-AC-35,BEK-AC-02,LG,Air Conditioner,LG AC-18000E,18000,BTU,A,21,2,46599

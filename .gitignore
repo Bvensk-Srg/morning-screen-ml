@@ -1,0 +1,22 @@
+# Local environment and logs
+.venv/
+__pycache__/
+streamlit.log
+.DS_Store
+untitled folder/
+
+# Mac-only launch helpers (contain local paths)
+com.arcelik-case05.streamlit.plist
+Start Morning Screen.command
+
+# Not part of the repo
+# - AWS deployment scripts (contain the AWS account ID and bucket names)
+aws/
+# - old v1 dataset backup
+data_backup_v1/
+# - 5.6 MB snapshot of the old 8-store data (rebuild with build_html.py)
+dashboard.html
+# - outdated phase-1 note describing v1 data (see MODEL_NOTE.md instead)
+notE.md
+notE.pdf
+*.pyc

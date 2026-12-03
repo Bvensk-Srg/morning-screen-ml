@@ -1,0 +1,15 @@
+[theme]
+base = "dark"
+primaryColor = "#3987e5"              # blue accent
+backgroundColor = "#0b1426"           # deep space blue
+secondaryBackgroundColor = "#14213a"  # sidebar, inputs
+textColor = "#e8edf7"                 # cool near-white
+borderColor = "#22314f"
+# Thin, modern type: Inter (Google Fonts), extra-light body text, regular headings
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500&display=swap"
+baseFontWeight = 200
+headingFontWeights = 300
+metricValueFontWeight = 200
+
+[browser]
+gatherUsageStats = false

@@ -1,0 +1,1 @@
+k = 4: highest silhouette (0.37) among options where every segment has at least 3 stores (sizes 9/6/5/4). Adding a cluster beyond k = 4 cuts inertia by only 16% (vs 32% for reaching k = 4), i.e. the elbow flattens.

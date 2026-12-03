@@ -1,0 +1,45 @@
+{
+  "final_model": "Gradient boosting",
+  "threshold": 0.02,
+  "test": {
+    "Baseline rule (pace < 80% at day 15)": {
+      "precision": 0.631578947368421,
+      "recall": 0.8275862068965517,
+      "f1": 0.7164179104477612,
+      "flagged": 76.0,
+      "total_cost": 652000.0
+    },
+    "Logistic regression (threshold 0.14)": {
+      "precision": 0.5333333333333333,
+      "recall": 0.9655172413793104,
+      "f1": 0.6871165644171779,
+      "flagged": 105.0,
+      "total_cost": 310000.0,
+      "roc_auc": 0.9412817176317502,
+      "avg_precision": 0.7970785341648806
+    },
+    "Gradient boosting (threshold 0.02)": {
+      "precision": 0.3473053892215569,
+      "recall": 1.0,
+      "f1": 0.5155555555555555,
+      "flagged": 167.0,
+      "total_cost": 334000.0,
+      "roc_auc": 0.944128171763175,
+      "avg_precision": 0.7560586719947229
+    },
+    "Flag nobody": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "flagged": 0.0,
+      "total_cost": 2900000.0
+    },
+    "Flag everybody": {
+      "precision": 0.21481481481481482,
+      "recall": 1.0,
+      "f1": 0.35365853658536583,
+      "flagged": 270.0,
+      "total_cost": 540000.0
+    }
+  }
+}

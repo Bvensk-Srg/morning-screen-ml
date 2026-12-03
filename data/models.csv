@@ -1,0 +1,36 @@
+model_id,brand,category,model_name,capacity,capacity_unit,energy_class,noise_db,warranty_years,list_price_try
+ARC-WM-01,Arçelik,Washing Machine,Arçelik WM 8kg,8,kg,C,77,3,23999
+ARC-WM-02,Arçelik,Washing Machine,Arçelik WM 9kg Pro,9,kg,C,75,3,30999
+ARC-WM-03,Arçelik,Washing Machine,Arçelik WM 10kg Plus,10,kg,B,71,3,38799
+ARC-WM-04,Arçelik,Washing Machine,Arçelik WM 11kg Premium,11,kg,A,70,3,44599
+BEK-WM-01,Beko,Washing Machine,Beko WM 8kg,8,kg,D,77,2,21099
+BEK-WM-02,Beko,Washing Machine,Beko WM 9kg Pro,9,kg,B,73,2,28299
+BEK-WM-03,Beko,Washing Machine,Beko WM 10kg Plus,10,kg,B,71,3,34899
+ARC-DR-01,Arçelik,Dryer,Arçelik DR 8kg,8,kg,D,66,3,28999
+ARC-DR-02,Arçelik,Dryer,Arçelik DR 9kg Pro,9,kg,B,64,3,39399
+ARC-DR-03,Arçelik,Dryer,Arçelik DR 10kg Plus,10,kg,A,60,3,51999
+BEK-DR-01,Beko,Dryer,Beko DR 8kg,8,kg,D,65,2,25499
+BEK-DR-02,Beko,Dryer,Beko DR 10kg Pro,10,kg,B,63,3,39599
+ARC-RF-01,Arçelik,Refrigerator,Arçelik RF 420L,420,L,C,42,3,32999
+ARC-RF-02,Arçelik,Refrigerator,Arçelik RF 480L Pro,480,L,C,40,3,51999
+ARC-RF-03,Arçelik,Refrigerator,Arçelik RF 590L Plus,590,L,C,37,3,72699
+ARC-RF-04,Arçelik,Refrigerator,Arçelik RF 640L Premium,640,L,A,35,3,94999
+BEK-RF-01,Beko,Refrigerator,Beko RF 420L,420,L,D,42,2,28999
+BEK-RF-02,Beko,Refrigerator,Beko RF 540L Pro,540,L,C,39,2,49199
+BEK-RF-03,Beko,Refrigerator,Beko RF 590L Plus,590,L,B,36,3,66499
+ARC-DW-01,Arçelik,Dishwasher,Arçelik DW 12 PS,12,place settings,C,51,3,22999
+ARC-DW-02,Arçelik,Dishwasher,Arçelik DW 14 PS Pro,14,place settings,C,44,3,33899
+ARC-DW-03,Arçelik,Dishwasher,Arçelik DW 15 PS Plus,15,place settings,B,41,3,44399
+BEK-DW-01,Beko,Dishwasher,Beko DW 12 PS,12,place settings,C,48,2,20199
+BEK-DW-02,Beko,Dishwasher,Beko DW 13 PS Pro,13,place settings,C,46,2,26699
+BEK-DW-03,Beko,Dishwasher,Beko DW 14 PS Plus,14,place settings,B,45,3,33999
+ARC-OV-01,Arçelik,Oven,Arçelik OV 66L,66,L,D,51,3,18999
+ARC-OV-02,Arçelik,Oven,Arçelik OV 72L Pro,72,L,C,47,3,30499
+ARC-OV-03,Arçelik,Oven,Arçelik OV 80L Plus,80,L,B,43,3,40599
+BEK-OV-01,Beko,Oven,Beko OV 66L,66,L,D,54,2,16699
+BEK-OV-02,Beko,Oven,Beko OV 72L Pro,72,L,B,46,3,30499
+ARC-AC-01,Arçelik,Air Conditioner,Arçelik AC 9000 BTU,9000,BTU,C,27,3,20999
+ARC-AC-02,Arçelik,Air Conditioner,Arçelik AC 18000 BTU Pro,18000,BTU,C,24,3,39899
+ARC-AC-03,Arçelik,Air Conditioner,Arçelik AC 24000 BTU Plus,24000,BTU,A,19,3,58899
+BEK-AC-01,Beko,Air Conditioner,Beko AC 9000 BTU,9000,BTU,C,28,2,18499
+BEK-AC-02,Beko,Air Conditioner,Beko AC 18000 BTU Pro,18000,BTU,A,21,3,43099

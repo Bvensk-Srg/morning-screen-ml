@@ -1,0 +1,25 @@
+store_id,store_name,city,region,store_format,size_sqm,opened_date,city_population_m,avg_daily_footfall,store_profile
+ST01,Arçelik Kadıköy,Istanbul,Marmara,Flagship,420,2009-04-01,15.7,1450,Premium
+ST02,Arçelik Bakırköy,Istanbul,Marmara,Standard,300,2014-09-15,15.7,1200,Kitchen
+ST03,Arçelik Çankaya,Ankara,Central Anatolia,Flagship,380,2011-03-01,5.9,1250,Premium
+ST04,Arçelik Karşıyaka,Izmir,Aegean,Standard,280,2016-06-01,4.5,1000,Laundry
+ST05,Arçelik Nilüfer,Bursa,Marmara,Standard,260,2013-10-01,3.2,900,Value
+ST06,Arçelik Muratpaşa,Antalya,Mediterranean,Standard,240,2018-02-15,2.7,850,Balanced
+ST07,Arçelik Seyhan,Adana,Mediterranean,Compact,180,2019-05-01,2.3,700,Value
+ST08,Arçelik Selçuklu,Konya,Central Anatolia,Compact,170,2020-09-01,2.3,650,Kitchen
+ST09,Arçelik Beşiktaş,Istanbul,Marmara,Flagship,400,2012-05-01,15.7,1400,Premium
+ST10,Arçelik Ataşehir,Istanbul,Marmara,Standard,320,2017-03-01,15.7,1150,Kitchen
+ST11,Arçelik Ümraniye,Istanbul,Marmara,Standard,290,2015-08-01,15.7,1100,Value
+ST12,Arçelik Keçiören,Ankara,Central Anatolia,Standard,270,2016-09-01,5.9,950,Value
+ST13,Arçelik Yenimahalle,Ankara,Central Anatolia,Standard,260,2019-04-01,5.9,900,Laundry
+ST14,Arçelik Bornova,Izmir,Aegean,Standard,300,2014-02-01,4.5,1050,Kitchen
+ST15,Arçelik Buca,Izmir,Aegean,Compact,190,2021-06-01,4.5,750,Laundry
+ST16,Arçelik Osmangazi,Bursa,Marmara,Standard,250,2017-10-01,3.2,850,Laundry
+ST17,Arçelik Konyaaltı,Antalya,Mediterranean,Standard,260,2016-04-01,2.7,900,Premium
+ST18,Arçelik Çukurova,Adana,Mediterranean,Standard,230,2018-11-01,2.3,800,Balanced
+ST19,Arçelik Şahinbey,Gaziantep,Southeastern Anatolia,Standard,240,2017-07-01,2.2,820,Value
+ST20,Arçelik Melikgazi,Kayseri,Central Anatolia,Compact,200,2020-03-01,1.4,650,Kitchen
+ST21,Arçelik Yenişehir,Mersin,Mediterranean,Compact,210,2019-09-01,1.9,700,Balanced
+ST22,Arçelik Tepebaşı,Eskişehir,Central Anatolia,Compact,180,2021-02-01,0.9,550,Laundry
+ST23,Arçelik Atakum,Samsun,Black Sea,Compact,180,2020-08-01,1.4,600,Kitchen
+ST24,Arçelik Ortahisar,Trabzon,Black Sea,Compact,170,2022-01-01,0.8,520,Value
