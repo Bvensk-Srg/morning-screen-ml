@@ -10,11 +10,13 @@ Pages
   4. Compare vs rival   Arçelik/Beko model vs its matched rival, with price-gap flags
   5. Segments           K-Means store segments with recommended actions (models/store_segments.py)
   6. Model              early-warning model vs the phase-1 rule on held-out months (models/early_warning.py)
+  7. Ask SarpSergin AI  Gemini chat agent over agent/tools.py (key: GEMINI_API_KEY in st.secrets)
 
 The sidebar filters apply to every sales page. "Today" means the end date of the
 selected date range (the dataset ends 2026-10-31, so that is the default "today").
 """
 
+import base64
 import hmac
 import json
 import os
@@ -185,7 +187,9 @@ def inject_styles() -> None:
       }}
       /* Page header: title with a burgundy rule underneath */
       .page-header {{ border-bottom: 1px solid {BURGUNDY}; padding-bottom: .4rem; margin-bottom: .6rem; }}
-      .page-header h1 {{ margin: 0; padding: 0; font-weight: 300; letter-spacing: -.01em; }}
+      .page-header h1 {{ margin: 0; padding: 0; font-weight: 300; letter-spacing: -.01em;
+                         display: flex; align-items: center; gap: .55rem; }}
+      .page-header h1 img {{ width: 2.6rem; height: 2.6rem; border-radius: 50%; margin-right: .7rem; flex: none; }}
       /* App name, fixed in the top-left corner above the sidebar menu */
       .app-brand {{
         position: fixed; top: .95rem; left: 1.25rem; z-index: 999991;
@@ -196,10 +200,13 @@ def inject_styles() -> None:
     </style>""", unsafe_allow_html=True)
 
 
-def page_header(title: str) -> None:
-    """Page title with the app name fixed in the top-left corner."""
+def page_header(title: str, image: Path | None = None) -> None:
+    """Page title (optionally with a small round image before it), app name fixed top-left."""
+    img = ""
+    if image is not None and image.exists():
+        img = f'<img src="data:image/png;base64,{base64.b64encode(image.read_bytes()).decode()}" alt="">'
     st.markdown(f'<div class="app-brand"><b>Arçelik</b> Morning Screen</div>'
-                f'<div class="page-header"><h1>{title}</h1></div>', unsafe_allow_html=True)
+                f'<div class="page-header"><h1>{img}{title}</h1></div>', unsafe_allow_html=True)
 
 
 inject_styles()
@@ -320,6 +327,10 @@ with st.sidebar:
                "“Today” = the last day of the selected range.")
     st.caption("🧪 **Demo dashboard · synthetic data.** Stores, people, models and prices are invented; "
                "not real Arçelik figures.")
+    if get_secret("APP_PASSWORD") and st.session_state.get("authenticated"):
+        if st.button("Log out", key="logout"):
+            st.session_state.authenticated = False
+            st.rerun()
 
 if not isinstance(date_range, tuple) or len(date_range) != 2:
     st.info("Pick an end date for the date range in the sidebar.")
@@ -1030,6 +1041,90 @@ def page_model():
 
 
 # ---------------------------------------------------------------------------
+# Page 7 — Ask SarpSergin AI (Gemini agent over agent/tools.py)
+# ---------------------------------------------------------------------------
+AI_NAME = "SarpSergin AI"
+# Assistant's chat avatar: DiceBear "Bottts" robot by Pablo Stanley (free for personal and commercial use)
+AVATAR = Path(__file__).resolve().parent / "assets" / "sarpsergin_avatar.png"
+COPILOT_EXAMPLES = ["Who is at high risk this month?", "Why is Seda Şahin at risk?",
+                    "How is Kadıköy doing vs target?", "Bornova'nın satış karması segmentine göre nasıl?"]
+
+
+@st.cache_resource(show_spinner=False)
+def get_copilot(api_key: str):
+    from agent.agent import Copilot          # imported lazily: the rest of the dashboard doesn't need it
+    return Copilot(api_key)
+
+
+def _tool_call_label(c: dict) -> str:
+    args = ", ".join(f"{k}={v!r}" for k, v in c["args"].items())
+    mark = "✅" if c["ok"] else ("⏭️ skipped (limit)" if c.get("skipped") else f"⚠️ {c.get('error') or 'error'}")
+    return f"`{c['name']}({args})` {mark}"
+
+
+def _show_copilot_reply(msg: dict) -> None:
+    if msg.get("error"):
+        st.error(msg["error"])
+    else:
+        st.markdown(msg["content"])
+    if msg.get("unverified"):
+        st.warning("⚠️ These numbers could not be matched to any tool result, so treat them with care: "
+                   + ", ".join(msg["unverified"]))
+    calls = msg.get("tool_calls") or []
+    with st.expander(f"🔧 Tools called ({len(calls)}) · {msg.get('model', '')}", expanded=False):
+        if calls:
+            for c in calls:
+                st.markdown("- " + _tool_call_label(c))
+                if c.get("source"):
+                    st.caption("  source: " + "; ".join(c["source"]))
+        else:
+            st.caption("No tool was called for this answer.")
+        for note in msg.get("checks") or []:
+            st.caption(f"🛡️ check: {note}")
+
+
+def page_copilot():
+    page_header(f"Ask {AI_NAME}", image=AVATAR)
+    how_to_read(f"Ask about staff, stores, models or bundles in plain language (Turkish or English); {AI_NAME} "
+                "answers only with numbers from the dashboard's tools, and each answer lists the tools it used.")
+    key = get_secret("GEMINI_API_KEY")
+    if not key:
+        st.info(f"{AI_NAME} needs a Gemini API key: put it in `.streamlit/secrets.toml` as `GEMINI_API_KEY` "
+                "(on Streamlit Cloud: app Settings → Secrets), then reload this page.")
+        return
+    msgs = st.session_state.setdefault("copilot_msgs", [])
+    cols = st.columns([5, 1])
+    cols[1].button("Clear chat", on_click=lambda: st.session_state.update(copilot_msgs=[]), disabled=not msgs)
+    if not msgs:
+        cols[0].caption("Try one of these:")
+        ex = st.columns(len(COPILOT_EXAMPLES))
+        for col, q in zip(ex, COPILOT_EXAMPLES):
+            if col.button(q, use_container_width=True):
+                st.session_state.copilot_pending = q
+                st.rerun()
+
+    avatar = str(AVATAR) if AVATAR.exists() else None
+    for m in msgs:
+        with st.chat_message(m["role"], avatar=avatar if m["role"] == "assistant" else None):
+            _show_copilot_reply(m) if m["role"] == "assistant" else st.markdown(m["content"])
+
+    question = st.chat_input("Ask about staff, stores, models, bundles…") or st.session_state.pop("copilot_pending", None)
+    if question:
+        with st.chat_message("user"):
+            st.markdown(question)
+        history = [{"role": m["role"], "content": m["content"]} for m in msgs if m.get("content")]
+        msgs.append({"role": "user", "content": question})
+        with st.chat_message("assistant", avatar=avatar):
+            with st.spinner(f"{AI_NAME} is checking the dashboard's data…"):
+                reply = get_copilot(key).ask(question, history)
+            msg = {"role": "assistant", "content": reply.get("answer") or "", "error": reply.get("error"),
+                   "tool_calls": reply.get("tool_calls"), "model": reply.get("model"),
+                   "unverified": reply.get("unverified_numbers"), "checks": reply.get("checks")}
+            _show_copilot_reply(msg)
+        msgs.append(msg)
+
+
+# ---------------------------------------------------------------------------
 # Navigation
 # ---------------------------------------------------------------------------
 PAGE_OVERVIEW = st.Page(page_overview, title="Morning Screen", url_path="morning", default=True)
@@ -1038,5 +1133,6 @@ PAGE_DETAIL = st.Page(page_detail, title="Staff detail", icon="🧑‍💼", url
 PAGE_RIVAL = st.Page(page_rival, title="Compare vs rival", icon="⚖️", url_path="rival")
 PAGE_SEGMENTS = st.Page(page_segments, title="Segments", icon="🧩", url_path="segments")
 PAGE_MODEL = st.Page(page_model, title="Model", icon="🎯", url_path="model")
+PAGE_COPILOT = st.Page(page_copilot, title="Ask SarpSergin AI", icon="💬", url_path="copilot")
 
-st.navigation([PAGE_OVERVIEW, PAGE_STAFF, PAGE_DETAIL, PAGE_RIVAL, PAGE_SEGMENTS, PAGE_MODEL]).run()
+st.navigation([PAGE_OVERVIEW, PAGE_COPILOT, PAGE_STAFF, PAGE_DETAIL, PAGE_RIVAL, PAGE_SEGMENTS, PAGE_MODEL]).run()

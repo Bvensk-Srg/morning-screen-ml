@@ -1,3 +1,7 @@
 streamlit==1.67.0
 pandas==3.1.1
 plotly==7.1.0
+# "Ask the copilot": Gemini agent + the phase-2 model code its tools call
+google-genai==3.12.0
+scikit-learn==1.9.1
+matplotlib==3.11.2
