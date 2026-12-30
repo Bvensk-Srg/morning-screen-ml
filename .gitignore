@@ -20,3 +20,8 @@ dashboard.html
 notE.md
 notE.pdf
 *.pyc
+
+# Secrets: API keys and passwords. NEVER commit (this repo is public).
+.streamlit/secrets.toml
+secrets.toml
+.env

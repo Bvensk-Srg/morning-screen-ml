@@ -132,6 +132,34 @@ def build_dataset(sales, targets, staff, categories):
 NUMERIC = ["sales_to_target", "pace_vs_expected", "n_transactions", "avg_basket", "discount_rate",
            "bundle_share", "tenure_months", "prev_attainment", "month_sin", "month_cos"]
 CATEGORICAL = ["store_id"]
+def build_pipelines(num_cols):
+    """The two model pipelines and their hyper-parameter grids.
+
+    Missing values (e.g. no sales yet -> no avg basket, first month -> no previous attainment)
+    are imputed with the training median plus a "was missing" indicator for logistic regression;
+    gradient boosting handles them natively. Stores are one-hot encoded for both.
+    Hyper-parameters are tuned on log loss (quality of the probabilities), because the threshold
+    is chosen from costs afterwards and needs trustworthy probabilities.
+    """
+    prep_lr = ColumnTransformer([
+        ("num", Pipeline([("impute", SimpleImputer(strategy="median", add_indicator=True)),
+                          ("scale", StandardScaler())]), num_cols),
+        ("store", OneHotEncoder(handle_unknown="ignore"), CATEGORICAL)])
+    logreg = Pipeline([("prep", prep_lr), ("clf", LogisticRegression(max_iter=2000))])
+    prep_gb = ColumnTransformer([("num", "passthrough", num_cols),
+                                 ("store", OneHotEncoder(handle_unknown="ignore", sparse_output=False), CATEGORICAL)])
+    gboost = Pipeline([("prep", prep_gb), ("clf", HistGradientBoostingClassifier(random_state=SEED))])
+    return {
+        "Logistic regression": (logreg, {"clf__C": [0.01, 0.03, 0.1, 0.3, 1, 3],
+                                         "clf__class_weight": [None, "balanced"]}),
+        "Gradient boosting": (gboost, {"clf__learning_rate": [0.03, 0.1],
+                                       "clf__max_depth": [2, 3],
+                                       "clf__max_iter": [100, 300],
+                                       "clf__min_samples_leaf": [10, 30],
+                                       "clf__l2_regularization": [0.0, 1.0]}),
+    }
+
+
 # The full-month columns must never be used as features; checked below.
 FORBIDDEN = {"attainment", "full_sales", "missed_80"}
 
@@ -194,33 +222,14 @@ def main():
     #     attainment) are imputed with the training median plus a "was missing" indicator.
     # =========================================================================
     num_cols = NUMERIC + mix_cols
-    prep_lr = ColumnTransformer([
-        ("num", Pipeline([("impute", SimpleImputer(strategy="median", add_indicator=True)),
-                          ("scale", StandardScaler())]), num_cols),
-        ("store", OneHotEncoder(handle_unknown="ignore"), CATEGORICAL)])
-    logreg = Pipeline([("prep", prep_lr), ("clf", LogisticRegression(max_iter=2000))])
-    # Gradient boosting handles missing values natively; stores are one-hot encoded for it too.
-    prep_gb = ColumnTransformer([("num", "passthrough", num_cols),
-                                 ("store", OneHotEncoder(handle_unknown="ignore", sparse_output=False), CATEGORICAL)])
-    gboost = Pipeline([("prep", prep_gb), ("clf", HistGradientBoostingClassifier(random_state=SEED))])
-
-    # Hyper-parameters are tuned on log loss (quality of the probabilities), because the
-    # threshold is chosen from costs afterwards and needs trustworthy probabilities.
-    grids = {
-        "Logistic regression": (logreg, {"clf__C": [0.01, 0.03, 0.1, 0.3, 1, 3],
-                                         "clf__class_weight": [None, "balanced"]}),
-        "Gradient boosting": (gboost, {"clf__learning_rate": [0.03, 0.1],
-                                       "clf__max_depth": [2, 3],
-                                       "clf__max_iter": [100, 300],
-                                       "clf__min_samples_leaf": [10, 30],
-                                       "clf__l2_regularization": [0.0, 1.0]}),
-    }
+    grids = build_pipelines(num_cols)
     X_tr, y_tr = train[features], train.missed_80
-    tuned, oof = {}, {}
+    tuned, oof, best_params = {}, {}, {}
     for name, (pipe, grid) in grids.items():
         search = GridSearchCV(pipe, grid, cv=folds, scoring="neg_log_loss", n_jobs=-1)
         search.fit(X_tr, y_tr)
         tuned[name] = search.best_estimator_
+        best_params[name] = search.best_params_
         # Out-of-fold predictions on the validation months (each predicted by a model that only saw
         # earlier months). These drive the threshold choice and the model choice.
         p = np.full(len(train), np.nan)
@@ -412,6 +421,7 @@ def main():
         "validation_curves": {n: chosen[n]["curve"].tolist() for n in tuned},
         "validation_baseline_cost": baseline_val_cost, "test_curves": test_curves,
         "chosen_thresholds": {n: chosen[n]["threshold"] for n in tuned},
+        "best_params": best_params,          # lets agent/tools.py rebuild exactly the tuned models
         "test_results": {k: {kk: float(vv) for kk, vv in v.items()} for k, v in results.items()},
         "confusion": {n: cm.tolist() for n, cm in cms.items()},
         "importance": importance.head(12).round(5).to_dict(),

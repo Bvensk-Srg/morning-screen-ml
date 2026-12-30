@@ -28,12 +28,31 @@ import streamlit as st
 st.set_page_config(page_title="Arçelik Morning Screen", page_icon="📊", layout="wide")
 
 
-def require_password() -> None:
-    """Show a password screen when APP_PASSWORD is set (e.g. on the AWS server).
+PLACEHOLDER = "paste-here"
 
-    Locally, with no APP_PASSWORD, the app opens directly.
+
+def get_secret(name: str) -> str | None:
+    """Read a secret from .streamlit/secrets.toml (or Streamlit Cloud's Secrets), then the environment.
+
+    Returns None when it is missing, empty or still the "paste-here" placeholder, so a template
+    secrets file never switches anything on by accident. Never print or log the returned value.
     """
-    expected = os.environ.get("APP_PASSWORD", "")
+    def real(v):
+        return str(v).strip() if v is not None and str(v).strip() not in ("", PLACEHOLDER) else None
+    try:
+        from_secrets = real(st.secrets.get(name))
+    except Exception:          # no secrets.toml at all
+        from_secrets = None
+    # a placeholder in secrets.toml must not hide a real value set in the environment
+    return from_secrets or real(os.environ.get(name))
+
+
+def require_password() -> None:
+    """Show a password screen when APP_PASSWORD is set (secrets.toml, Streamlit Cloud Secrets or env).
+
+    With no real APP_PASSWORD (missing, empty or "paste-here"), the app opens directly.
+    """
+    expected = get_secret("APP_PASSWORD") or ""
     if not expected or st.session_state.get("authenticated"):
         return
     page_header("Morning Screen")
