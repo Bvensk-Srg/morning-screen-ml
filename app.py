@@ -1086,12 +1086,30 @@ def log_chat(question: str, reply: dict, seconds: float) -> None:
             w.writerow(row)
     except OSError:
         pass                                   # logging must never break the chat
+    # one line in the server log too (Streamlit Cloud: Manage app → logs); never contains the key
+    print(f"[chat] {row['timestamp']} q={question[:80]!r} tools=[{row['tools_called'][:200]}] "
+          f"model={row['model']} {row['seconds']}s error={row['error'][:300]!r} answer_chars={len(row['answer'])}",
+          flush=True)
+
+
+def _error_text(error: str) -> str:
+    """A short, useful message for the user (no model names, never the key)."""
+    e = error.lower()
+    if "api key not valid" in e or "api_key_invalid" in e or "permission_denied" in e or " 403" in e:
+        return ("Gemini API anahtarı geçersiz. · The Gemini API key on this server isn't valid: check "
+                "`GEMINI_API_KEY` in `.streamlit/secrets.toml` (Streamlit Cloud: Settings → Secrets).")
+    if ("429" in e or "quota" in e) and not any(c in e for c in ("503", "500", "504", "timeout", "deadline")):
+        return ("Bugünlük ücretsiz Gemini kotası doldu, lütfen daha sonra tekrar dene. · "
+                "Today's free Gemini quota is used up; please try again later.")
+    if "empty_reply" in e:
+        return "Bir yanıt oluşturamadım, lütfen soruyu tekrar sor. · I couldn't put an answer together; please ask again."
+    return ("Şu an yanıt veremiyorum, lütfen bir dakika sonra tekrar dene. · "
+            "I can't answer right now, please try again in a minute.")
 
 
 def _show_copilot_reply(msg: dict) -> None:
     if msg.get("error"):
-        st.markdown("Şu an yanıt veremiyorum, lütfen bir dakika sonra tekrar dene. · "
-                    "I can't answer right now, please try again in a minute.")
+        st.markdown(_error_text(msg["error"]))
         return
     st.markdown(msg["content"])
     if msg.get("unverified"):
@@ -1127,7 +1145,10 @@ def page_copilot():
             slot = st.empty()
             slot.markdown(TYPING_DOTS, unsafe_allow_html=True)
             t0 = time.time()
-            reply = get_copilot(key).ask(question, history)
+            try:
+                reply = get_copilot(key).ask(question, history)
+            except Exception as exc:                       # never leave an empty bubble
+                reply = {"answer": None, "error": f"{type(exc).__name__}: {exc}"}
             log_chat(question, reply, time.time() - t0)
             msg = {"role": "assistant", "content": reply.get("body") or "", "source": reply.get("source"),
                    "error": reply.get("error"), "unverified": reply.get("unverified_numbers")}

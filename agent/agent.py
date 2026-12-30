@@ -302,7 +302,12 @@ class Copilot:
             contents.append(types.Content(role="user", parts=parts))  # the Gemini API expects function results as "user"
             executed = sum(1 for c in calls if not c.get("skipped"))
             resp = self._generate(contents, allow_tools=executed < self.max_tool_calls)
-        return (resp.text or "").strip()
+        text = (resp.text or "").strip()
+        if not text:                                                  # empty reply (seen with Flash-Lite): ask once more
+            contents.append(types.Content(role="user", parts=[types.Part.from_text(
+                text="Please answer my question now, in plain text, using the tool results above.")]))
+            text = (self._generate(contents, allow_tools=False).text or "").strip()
+        return text
 
     def ask(self, question: str, history: list[dict] | None = None) -> dict:
         """Answer one question. history: earlier turns as [{"role": "user"|"assistant", "content": str}]."""
@@ -350,6 +355,9 @@ class Copilot:
         # The Source line is always rebuilt from the tools that REALLY ran (the model's own line is dropped),
         # and only shown when the answer contains numbers (small talk / out-of-scope answers get none)
         body = re.split(r"\n\s*\**source:?\**", answer, flags=re.IGNORECASE)[0].rstrip()
+        if not body:
+            return {"answer": None, "error": "EMPTY_REPLY: the model returned no text", "tool_calls": calls,
+                    "model": self.model, "checks": checks}
         used = [c for c in calls if c["ok"]]
         source = plain_source(used) if (used and numbers_in(body)) else ""
         return {"answer": f"{body}\n\n{source}" if source else body, "body": body, "source": source,
