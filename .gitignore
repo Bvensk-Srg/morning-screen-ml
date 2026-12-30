@@ -25,3 +25,6 @@ notE.pdf
 .streamlit/secrets.toml
 secrets.toml
 .env
+
+# chat log (may contain whatever users type)
+agent/chat_log.csv

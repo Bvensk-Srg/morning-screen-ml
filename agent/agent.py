@@ -24,7 +24,7 @@ import time
 from google import genai
 from google.genai import types
 
-from agent.tools import TOOLS, list_available_data
+from agent.tools import TOOLS, list_available_data, mentions_known_name
 
 DEFAULT_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")   # current fast Gemini Flash model
 # Tried in order when the default is over quota (free tier), overloaded or unavailable.
@@ -40,6 +40,14 @@ _STORE = {"type": "string", "description": "Store name, district or ID, e.g. 'Ka
 _NAME = {"type": "string", "description": "Staff member's name or ID, e.g. 'Seda Şahin' or 'SP75'."}
 
 DECLARATIONS = [
+    types.FunctionDeclaration(
+        name="find_entity",
+        description="Look up a name among staff members, stores and models. Handles any capitalisation, extra spaces, "
+                    "Turkish/Nordic letters, partial names (first name only, surname only, first + middle) and small "
+                    "typos. Returns the match(es) with type and ID, or 'not found' with the 3 closest names. "
+                    "Call it FIRST whenever a question mentions a name you are not sure about (e.g. 'who is X?').",
+        parameters_json_schema={"type": "object", "properties": {
+            "name": {"type": "string", "description": "The name exactly as the user wrote it."}}, "required": ["name"]}),
     types.FunctionDeclaration(
         name="get_at_risk_staff",
         description="Staff flagged for a month by the day-15 early-warning model (mid-month risk) and/or the phase-1 "
@@ -97,11 +105,13 @@ def _system_instruction() -> str:
 
 RULES (follow strictly):
 1. Answer ONLY using numbers returned by the tools. Never invent, estimate or guess numbers. If a number isn't in a tool result, don't state it.
-2. Every answer ends with a line starting with "Source:" listing the tools you called and the files/models they report in their "source" field.
-3. If no tool can answer the question (e.g. weather, other companies, HR policy, anything not in the dashboard's data), say that the question is outside the dashboard's data, and briefly say what you can answer instead. Still end with "Source:" (e.g. "Source: none, outside the dashboard's data").
-4. Keep answers short and practical for a busy store manager: a one-line answer first, then at most 3–5 bullets. No long explanations.
-5. Use at most {MAX_TOOL_CALLS} tool calls per question. Prefer one well-chosen call.
-6. Reply in the language of the user's LATEST question: English question -> English answer, Turkish question -> Turkish answer. Turkish store or person names (e.g. "Kadıköy") don't make a question Turkish.
+2. Don't write a "Source:" line yourself; the app adds it automatically.
+3. NAMES FIRST: if the question mentions anything that could be a person, store or model name (including "who is X?", lowercase names, partial names or misspellings), you MUST call a tool before answering: find_entity, or directly the tool for the question (e.g. explain_salesperson). NEVER say a name is outside the data without looking it up. If the lookup returns several matches, ask which one the user means (list them). If it returns "not found", say so and offer the closest names. When a match came from a typo or partial name, use the full matched name in your answer. For "who is X?" about a staff member, give their role and store, then their key numbers (call explain_salesperson).
+4. If no tool can answer the question (e.g. weather, other companies' future prices, HR policy, anything not in the dashboard's data), say in one short sentence, IN THE LANGUAGE OF THE QUESTION (rule 7), that it's outside the dashboard's data, and in a few words what you can help with instead. English example: "That's outside the dashboard's data; I can help with sales, targets, at-risk staff, models and rival prices."
+5. Keep answers short and practical for a busy store manager: a one-line answer first, then at most 3–5 bullets. No long explanations.
+6. Use at most {MAX_TOOL_CALLS} tool calls per question. Prefer one well-chosen call.
+7. Reply in the language of the user's LATEST question: English question -> English answer, Turkish question -> Turkish answer. Turkish store or person names (e.g. "Kadıköy") don't make a question Turkish.
+8. Small talk (greetings, "naber", "selam", "nasılsın", "hi", "how are you", "thanks"): reply naturally and briefly like a friendly colleague, in the user's language, in one or two short sentences, e.g. "naber" -> "İyiyim, sen nasılsın? Bugün satışlarla ilgili neye bakalım?", "hi" -> "Hi! What shall we look at in today's sales?". Do NOT call tools, do NOT introduce yourself or say you are an assistant/AI, do NOT list what you can do.
 
 CONTEXT:
 - Data covers {months[0]} to {months[-1]} (all synthetic demo data). "This month" / "now" / "latest" means {months[-1]}.
@@ -195,6 +205,19 @@ def unverified_numbers(answer: str, results: list, question: str) -> list[str]:
     return bad
 
 
+def plain_source(used_calls: list[dict]) -> str:
+    """Plain-words source line, e.g. "Source: risk_scores.csv, sales.csv, early-warning model"."""
+    raw = [s for c in used_calls for s in c.get("source", [])]
+    files = list(dict.fromkeys(f for s in raw for f in re.findall(r"([\w-]+\.csv)", s)))
+    names = {c["name"] for c in used_calls}
+    models = []
+    if any("risk_scores" in s or "early-warning" in s for s in raw) or names & {"what_if_prediction", "explain_salesperson"}:
+        models.append("early-warning model")
+    if any("store_segments" in s for s in raw):
+        models.append("store-segment model")
+    return "Source: " + ", ".join(files + models) if files or models else ""
+
+
 class Copilot:
     def __init__(self, api_key: str, model: str | None = None, max_tool_calls: int = MAX_TOOL_CALLS):
         self.client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT_MS))
@@ -284,6 +307,12 @@ class Copilot:
         try:
             answer = self._run_tool_loop(contents, calls, results, force_tool=False)
             bad = unverified_numbers(answer, results, question)
+            # 0) A staff/store name is mentioned but no tool was called (e.g. "who is X?" answered as
+            #    "outside the data") -> redo, forcing a tool call
+            if not calls and mentions_known_name(question):
+                checks.append("question mentions a known name but no tool was called; retried with a forced tool call")
+                answer = self._run_tool_loop(contents, calls, results, force_tool=True)
+                bad = unverified_numbers(answer, results, question)
             # 1) Numbers but no tool call: the model answered from memory -> redo, forcing a tool call
             if bad and not calls:
                 checks.append("answered with numbers but no tool call; retried with a forced tool call")
@@ -309,12 +338,12 @@ class Copilot:
             return {"answer": None, "error": f"Could not reach the Gemini API ({type(e).__name__}).",
                     "tool_calls": calls, "model": self.model, "checks": checks}
 
-        # The Source line is always rebuilt from the tools that REALLY ran (the model's own line is dropped)
+        # The Source line is always rebuilt from the tools that REALLY ran (the model's own line is dropped),
+        # and only shown when the answer contains numbers (small talk / out-of-scope answers get none)
         body = re.split(r"\n\s*\**source:?\**", answer, flags=re.IGNORECASE)[0].rstrip()
         used = [c for c in calls if c["ok"]]
-        files = sorted({s for c in used for s in c["source"]})
-        source = ("Source: " + ", ".join(dict.fromkeys(c["name"] for c in used)) + " — " + "; ".join(files)) if used \
-            else "Source: none (no dashboard tool was used; this is not an answer from the dashboard's data)"
-        return {"answer": f"{body}\n\n{source}", "tool_calls": calls, "model": self.model,
+        source = plain_source(used) if (used and numbers_in(body)) else ""
+        return {"answer": f"{body}\n\n{source}" if source else body, "body": body, "source": source,
+                "tool_calls": calls, "model": self.model,
                 "unverified_numbers": bad, "checks": checks,
                 "hit_tool_limit": sum(1 for c in calls if not c.get("skipped")) >= self.max_tool_calls}

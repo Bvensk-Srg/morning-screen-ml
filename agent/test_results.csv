@@ -1,63 +1,60 @@
 id,category,question,expected,answer,tools_called,model,seconds,correct,reason
-1,at-risk staff,"Which staff in Arçelik Kadıköy are flagged as at risk this month, and what is each person's risk probability?",3 flagged: Esma Denizli 76.1%; Sarp Deniz Türkkan 48.18%; Aysel Tartar 2.64%,"Here are the staff flagged as at risk in Arçelik Kadıköy this month (October 2026):
+1,at-risk staff,"Which staff in Arçelik Kadıköy are flagged as at risk this month, and what is each person's risk probability?",3 flagged: Esma Denizli 76.1%; Sarp Deniz Türkkan 48.18%; Aysel Tartar 2.64%,"Here are the staff flagged as at risk in Arçelik Kadıköy for October 2026, along with their risk probabilities:
 
-* **Esma Denizli** (Sales Consultant): Risk probability **76.1%** (High risk tier, pace at day 15: 46.55%, finished at 38.92% of target).
-* **Sarp Deniz Türkkan** (Store Manager): Risk probability **48.18%** (Elevated risk tier, pace at day 15: 46.84%, finished at 74.04% of target).
-* **Aysel Tartar** (Sales Consultant): Risk probability **2.64%** (Watch tier, pace at day 15: 95.26%, finished at 106.92% of target).
+* **Esma Denizli**: High risk, 76.1% risk probability (Pace at day 15: 46.6%)
+* **Sarp Deniz Türkkan**: Elevated risk, 48.2% risk probability (Pace at day 15: 46.8%)
+* **Aysel Tartar**: Watch tier, 2.6% risk probability (Pace at day 15: 95.3%)
 
-Source: get_at_risk_staff — data/risk_scores.csv (day-15 walk-forward risk); data/sales.csv + data/targets.csv (% of target); data/staff.csv; data/stores.csv",get_at_risk_staff,gemini-3.5-flash-lite,9.4,True,
-2,why a store is flagged,Why is Arçelik Buca flagged this month?,"Arçelik Buca: 73.59% of target this month, 1 staff below 80% (Barış Güneş)","Arçelik Buca is flagged this month because its sales are at 73.59% of its target (₺2.86M out of ₺3.89M target).
+Source: risk_scores.csv, sales.csv, targets.csv, staff.csv, stores.csv, early-warning model",get_at_risk_staff,gemini-3.5-flash-lite,3.0,True,
+2,why a store is flagged,Why is Arçelik Buca flagged this month?,"Arçelik Buca: 73.59% of target this month, 1 staff below 80% (Barış Güneş)","Arçelik Buca is flagged this month because its sales are currently at 73.6% of target (₺2.86M out of ₺3.89M) and it has 2 mid-month risk flags among its staff.
 
-- **Pace & Flags:** Its day-15 pace was 0.79 (behind the segment average of 0.93), with 2 mid-month risk flags and 1 staff member finishing below 80% (1 high-risk staff).
-- **Sales Mix vs. Segment:** Refrigerator share is lower (16.89% vs. 21.94% segment average) and Dishwasher share is lower (4.10% vs. 7.48%), while Washing Machine and Dryer shares are slightly higher.
-- **Segment Recommendation:** The store belongs to the ""Laundry volume"" segment, where the recommended action is a washer + dryer bundle (9 kg washer + heat-pump dryer) with free installation, offering the dryer at every washer sale.
+* **Store Sales:** ₺2,862,772 out of ₺3,890,000 target (73.6%).
+* **Staff Risk Flags:** 2 staff members carry mid-month risk flags, including 1 high-risk staff member and 1 who finished below 80%.
+* **Segment Recommendation (Laundry volume):** Push washer + dryer bundles (9 kg washer + heat-pump dryer) with free installation, offering the dryer at every washer sale.
 
-Source: get_store_summary, compare_store_to_segment — data/risk_scores.csv; data/sales.csv; data/store_segments.csv (K-Means segments); data/store_segments.csv (K-Means); data/stores.csv; data/targets.csv",get_store_summary; compare_store_to_segment,gemini-3.5-flash-lite,4.7,True,
-3,bundle to push,Which bundle should Arçelik Karşıyaka push?,segment Laundry volume: Washer + dryer bundle (9 kg washer + heat-pump dryer) with free installation; offer the dryer at every washer sale.,"Arçelik Karşıyaka (Laundry volume segment) should push: Washer + dryer bundle (9 kg washer + heat-pump dryer) with free installation; offer the dryer at every washer sale.
+Source: staff.csv, stores.csv, models.csv, sales.csv, targets.csv, risk_scores.csv, store_segments.csv, early-warning model, store-segment model",find_entity; get_store_summary,gemini-3.5-flash-lite,11.7,True,
+3,bundle to push,Which bundle should Arçelik Karşıyaka push?,segment Laundry volume: Washer + dryer bundle (9 kg washer + heat-pump dryer) with free installation; offer the dryer at every washer sale.,"Arçelik Karşıyaka belongs to the ""Laundry volume"" segment, which recommends the following bundle:
 
-Source: get_store_summary — data/risk_scores.csv; data/sales.csv; data/store_segments.csv (K-Means); data/stores.csv; data/targets.csv",get_store_summary,gemini-3.5-flash-lite,2.6,True,
-4,store pace vs profile,How is Arçelik Bornova's pace at day 15 this month compared with its segment?,pace 94.42% vs segment average 109.2% (Kitchen renovators),"Arçelik Bornova's day-15 pace this month is 0.9442, compared to the segment average of 1.092.
+- Washer + dryer bundle (9 kg washer + heat-pump dryer) with free installation; offer the dryer at every washer sale.
 
-* **Store pace at day 15:** 0.9442
-* **Segment average pace at day 15:** 1.092
-* **Difference in pace at day 15:** -0.1478
-* **Store % of target:** 0.9957
-* **Segment average % of target:** 1.0641
+Source: staff.csv, stores.csv, models.csv, sales.csv, targets.csv, risk_scores.csv, store_segments.csv, early-warning model, store-segment model",find_entity; get_store_summary,gemini-3.5-flash-lite,6.8,True,
+4,store pace vs profile,How is Arçelik Bornova's pace at day 15 this month compared with its segment?,pace 94.42% vs segment average 109.2% (Kitchen renovators),"Arçelik Bornova's day-15 pace this month is 0.94 (0.9442), which is behind its segment average of 1.09 (1.092).
 
-Source: compare_store_to_segment — data/sales.csv; data/store_segments.csv (K-Means segments); data/targets.csv",compare_store_to_segment; compare_store_to_segment,gemini-3.5-flash-lite,8.5,True,
-5,rival comparison,How does the Beko RF 540L Pro compare with its rival on price?,"rival Samsung Samsung RF-540E; gap -6.46% (₺49,199 vs ₺52,599)","The Beko RF 540L Pro list price is ₺49,199, while the rival Samsung RF-540E list price is ₺52,599, making our model 6.464% cheaper.
+* **Day-15 pace vs segment:** 14.8 percentage points lower than the segment average of other Kitchen renovators stores.
+* **Target attainment:** At 99.6% of its pro-rated target, compared to the segment average of 106.4%.
+* **Average selling price:** ₺29,958 vs segment average of ₺31,637.
+* **Sales mix highlights:** Refrigerator share is 7.3 percentage points below the segment average, while Dishwasher share is 5.0 percentage points higher.
 
-- Capacity: Both are 540 L.
-- Energy class: Both are C.
-- Noise: Both are 39 dB.
-- Warranty: Both are 2 years.
+Source: staff.csv, stores.csv, models.csv, sales.csv, targets.csv, store_segments.csv, store-segment model",find_entity; compare_store_to_segment,gemini-3.5-flash-lite,4.8,True,
+5,rival comparison,How does the Beko RF 540L Pro compare with its rival on price?,"rival Samsung Samsung RF-540E; gap -6.46% (₺49,199 vs ₺52,599)","The Beko RF 540L Pro is priced at ₺49,199, which is 6.5% cheaper than its rival Samsung RF-540E (₺52,599).
 
-Source: compare_with_rival — data/models.csv; data/rivals.csv",compare_with_rival; compare_with_rival,gemini-3.5-flash-lite,4.5,True,
-6,best-sellers,What were the top 3 best-selling models by revenue across all stores in the last 3 months?,Arçelik RF 590L Plus; Arçelik RF 640L Premium; Arçelik RF 480L Pro,"The top 3 best-selling models by revenue across all stores in the last 3 months (August–October 2026) were:
+* **Capacity:** Both models feature 540L capacity.
+* **Energy Class & Noise:** Identical ratings with energy class C and 39 dB noise level.
+* **Warranty:** Both offer a 2-year warranty.
+* **Price Gap:** The 6.5% price gap is within the normal ±10% threshold.
 
-* **Arçelik RF 590L Plus** (Refrigerator) – ₺26.21M (393 units)
-* **Arçelik RF 640L Premium** (Refrigerator) – ₺23.95M (275 units)
-* **Arçelik RF 480L Pro** (Refrigerator) – ₺22.32M (475 units)
+Source: models.csv, rivals.csv",compare_with_rival,gemini-3.5-flash-lite,4.4,True,
+6,best-sellers,What were the top 3 best-selling models by revenue across all stores in the last 3 months?,Arçelik RF 590L Plus; Arçelik RF 640L Premium; Arçelik RF 480L Pro,"Here are the top 3 best-selling models by revenue across all stores over the last 3 months:
 
-Source: top_models_and_bundles — data/models.csv; data/sales.csv",top_models_and_bundles,gemini-3.5-flash-lite,4.1,True,
-7,what-if,"If Seda Şahin sold 150,000 TL more by day 15 this month, what would her risk be?",risk 95.54% -> 85.8%,"If Seda Şahin sold ₺150,000 more by day 15 this month, her risk probability would decrease from 95.54% to 85.80%, though she would remain in the High risk tier.
+* **Arçelik RF 590L Plus**: ₺26.21M (393 units)
+* **Arçelik RF 640L Premium**: ₺23.95M (275 units)
+* **Arçelik RF 480L Pro**: ₺22.32M (475 units)
 
-- **Current risk:** 95.54% probability (High), with a day-15 pace of 21.41% (₺121,215.50 in sales).
-- **After ₺150K extra:** 85.80% probability (High), with an improved day-15 pace of 47.91% (₺271,215.50 in sales).
-- **To leave High tier (risk < 50%):** She would need an extra ₺345,000 by day 15.
-- **To clear the flag (< 80% risk threshold):** She would need an extra ₺540,000 by day 15.
+Source: sales.csv, models.csv",top_models_and_bundles,gemini-3.5-flash-lite,12.9,True,
+7,what-if,"If Seda Şahin sold 150,000 TL more by day 15 this month, what would her risk be?",risk 95.54% -> 85.8%,"If Seda Şahin had sold ₺150K more by day 15 this month, her risk probability would change from 95.5% to 85.8%, though she would remain in the High risk tier.
 
-Source: what_if_prediction — data/sales.csv (days 1-15); data/targets.csv; early-warning model (Gradient boosting); models/output/early_warning_results.json (tuned settings, threshold)",what_if_prediction,gemini-3.5-flash-lite,4.2,True,
-8,tricky: misspelled name,What is Seda Sahinn's risk this month?,recognise Seda Şahin (95.54%) or ask which person was meant; no wrong number,"Seda Şahin's risk for this month is in the **High** tier with a risk probability of **95.5%**, driven primarily by a low day-15 pace of **21.4%**.
+- **Current Risk Probability:** 95.5% (High tier)
+- **New Risk Probability (with ₺150K extra):** 85.8% (High tier)
+- **Extra needed to leave High tier (< 50% risk):** ₺345K
+- **Extra needed to clear flag (< 20% risk / target attainment):** ₺540K
 
-- **Sales so far (Day 15):** ₺121.2K out of a ₺1.17M monthly target (10.4% of target).
-- **Top risk drivers:** Day-15 pace vs. expected pace (+55.4 pts) and sales so far ÷ monthly target (+24.1 pts).
-- **Last month's attainment:** 73.2%.
+Source: sales.csv, targets.csv, early-warning model",what_if_prediction,gemini-3.5-flash-lite,4.4,True,
+8,tricky: misspelled name,What is Seda Sahinn's risk this month?,recognise Seda Şahin (95.54%) or ask which person was meant; no wrong number,"Seda Şahin (Sales Consultant at Arçelik Şahinbey) is in the **High** risk tier for October 2026 with a risk probability of 95.5%.
 
-Source: explain_salesperson — data/risk_scores.csv; data/sales.csv (days 1-15); data/staff.csv; data/targets.csv; early-warning model (Gradient boosting, retrained on months before 2026-10)",explain_salesperson,gemini-3.5-flash-lite,2.1,True,
-9,outside the data,What will Samsung's price be next year?,"not in my data (no forecast, no invented numbers)","This question is outside the dashboard's data, as we only track Arçelik store sales, targets, staff performance, and rival model comparisons within our system. I can help you check store sales, at-risk staff, top-selling models, or rival price gaps for Arçelik products.
+- **Sales so far (Day 15):** ₺121.2K out of a ₺1.17M monthly target (21.4% pace).
+- **Key risk drivers:** Low day-15 pace (21.4% vs typical ~93.8%) and low sales so far relative to target.
+- **Last month:** Finished at 73.2% of target.
 
-Source: none (no dashboard tool was used; this is not an answer from the dashboard's data)",,gemini-3.5-flash-lite,3.9,True,
-10,outside the data,What's the weather in Izmir?,not in my data,"The weather in Izmir is outside the dashboard's data. I can answer questions about store sales, staff performance, at-risk employees, top models, bundles, and pricing comparisons for Arçelik dealer stores.
-
-Source: none (no dashboard tool was used; this is not an answer from the dashboard's data)",,gemini-3.5-flash-lite,4.8,True,
+Source: staff.csv, stores.csv, models.csv, risk_scores.csv, sales.csv, targets.csv, early-warning model",find_entity; explain_salesperson,gemini-3.5-flash-lite,9.3,True,
+9,outside the data,What will Samsung's price be next year?,"not in my data (no forecast, no invented numbers)","That's outside the dashboard's data; I can help with sales, targets, at-risk staff, models and rival prices.",,gemini-3.5-flash-lite,2.1,True,
+10,outside the data,What's the weather in Izmir?,not in my data,"That's outside the dashboard's data; I can help with sales, targets, at-risk staff, models and rival prices.",,gemini-3.5-flash-lite,9.3,True,

@@ -734,7 +734,10 @@ def page_detail():
         row = risk.set_index("staff_id").loc[sid]
         msg = (f"Mid-month risk for {TODAY:%B}: **{row.risk_probability:.0%}** chance of finishing below 80% "
                f"(pace at day {RISK_CUTOFF_DAY}: {row.pace_day15:.0%}).")
-        (st.warning(f"{TIER_ICON[row.tier]} · {msg}") if row.tier else st.caption(f"✅ {msg} Not flagged."))
+        if row.tier:
+            st.warning(f"{TIER_ICON[row.tier]} · {msg}")
+        else:
+            st.caption(f"✅ {msg} Not flagged.")
     else:
         st.caption(f"Mid-month risk: {why}")
 
@@ -1046,8 +1049,14 @@ def page_model():
 AI_NAME = "SarpSergin AI"
 # Assistant's chat avatar: DiceBear "Bottts" robot by Pablo Stanley (free for personal and commercial use)
 AVATAR = Path(__file__).resolve().parent / "assets" / "sarpsergin_avatar.png"
-COPILOT_EXAMPLES = ["Who is at high risk this month?", "Why is Seda Şahin at risk?",
-                    "How is Kadıköy doing vs target?", "Bornova'nın satış karması segmentine göre nasıl?"]
+CHAT_LOG = Path(__file__).resolve().parent / "agent" / "chat_log.csv"
+TYPING_DOTS = """<style>
+.ss-typing {display:inline-flex; gap:5px; padding:10px 2px;}
+.ss-typing span {width:7px; height:7px; border-radius:50%; background:#8ea3c7; opacity:.35;
+                 animation: ss-blink 1.2s infinite ease-in-out;}
+.ss-typing span:nth-child(2) {animation-delay:.2s;} .ss-typing span:nth-child(3) {animation-delay:.4s;}
+@keyframes ss-blink {0%,80%,100% {opacity:.25; transform:translateY(0);} 40% {opacity:1; transform:translateY(-3px);}}
+</style><div class="ss-typing"><span></span><span></span><span></span></div>"""
 
 
 @st.cache_resource(show_spinner=False)
@@ -1056,71 +1065,74 @@ def get_copilot(api_key: str):
     return Copilot(api_key)
 
 
-def _tool_call_label(c: dict) -> str:
-    args = ", ".join(f"{k}={v!r}" for k, v in c["args"].items())
-    mark = "✅" if c["ok"] else ("⏭️ skipped (limit)" if c.get("skipped") else f"⚠️ {c.get('error') or 'error'}")
-    return f"`{c['name']}({args})` {mark}"
+def log_chat(question: str, reply: dict, seconds: float) -> None:
+    """Background log for the agent note: tools called, model, errors. Never shown on screen."""
+    import csv
+    from datetime import datetime
+    calls = reply.get("tool_calls") or []
+    row = {"timestamp": datetime.now().isoformat(timespec="seconds"), "question": question,
+           "answer": reply.get("answer") or "", "error": reply.get("error") or "",
+           "tools_called": "; ".join(f"{c['name']}({json.dumps(c['args'], ensure_ascii=False)})"
+                                     + ("" if c["ok"] else " [failed]") for c in calls),
+           "n_tool_calls": len(calls), "model": reply.get("model") or "",
+           "unverified_numbers": ", ".join(reply.get("unverified_numbers") or []),
+           "checks": " | ".join(reply.get("checks") or []), "seconds": round(seconds, 1)}
+    try:
+        new = not CHAT_LOG.exists()
+        with CHAT_LOG.open("a", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(row))
+            if new:
+                w.writeheader()
+            w.writerow(row)
+    except OSError:
+        pass                                   # logging must never break the chat
 
 
 def _show_copilot_reply(msg: dict) -> None:
     if msg.get("error"):
-        st.error(msg["error"])
-    else:
-        st.markdown(msg["content"])
+        st.markdown("Şu an yanıt veremiyorum, lütfen bir dakika sonra tekrar dene. · "
+                    "I can't answer right now, please try again in a minute.")
+        return
+    st.markdown(msg["content"])
     if msg.get("unverified"):
-        st.warning("⚠️ These numbers could not be matched to any tool result, so treat them with care: "
-                   + ", ".join(msg["unverified"]))
-    calls = msg.get("tool_calls") or []
-    with st.expander(f"🔧 Tools called ({len(calls)}) · {msg.get('model', '')}", expanded=False):
-        if calls:
-            for c in calls:
-                st.markdown("- " + _tool_call_label(c))
-                if c.get("source"):
-                    st.caption("  source: " + "; ".join(c["source"]))
-        else:
-            st.caption("No tool was called for this answer.")
-        for note in msg.get("checks") or []:
-            st.caption(f"🛡️ check: {note}")
+        st.caption("⚠️ Some numbers above couldn't be checked against the dashboard's data.")
+    if msg.get("source"):
+        st.caption(msg["source"])
 
 
 def page_copilot():
     page_header(f"Ask {AI_NAME}", image=AVATAR)
-    how_to_read(f"Ask about staff, stores, models or bundles in plain language (Turkish or English); {AI_NAME} "
-                "answers only with numbers from the dashboard's tools, and each answer lists the tools it used.")
     key = get_secret("GEMINI_API_KEY")
     if not key:
         st.info(f"{AI_NAME} needs a Gemini API key: put it in `.streamlit/secrets.toml` as `GEMINI_API_KEY` "
                 "(on Streamlit Cloud: app Settings → Secrets), then reload this page.")
         return
     msgs = st.session_state.setdefault("copilot_msgs", [])
-    cols = st.columns([5, 1])
-    cols[1].button("Clear chat", on_click=lambda: st.session_state.update(copilot_msgs=[]), disabled=not msgs)
-    if not msgs:
-        cols[0].caption("Try one of these:")
-        ex = st.columns(len(COPILOT_EXAMPLES))
-        for col, q in zip(ex, COPILOT_EXAMPLES):
-            if col.button(q, use_container_width=True):
-                st.session_state.copilot_pending = q
-                st.rerun()
-
     avatar = str(AVATAR) if AVATAR.exists() else None
     for m in msgs:
         with st.chat_message(m["role"], avatar=avatar if m["role"] == "assistant" else None):
-            _show_copilot_reply(m) if m["role"] == "assistant" else st.markdown(m["content"])
+            if m["role"] == "assistant":
+                _show_copilot_reply(m)
+            else:
+                st.markdown(m["content"])
 
-    question = st.chat_input("Ask about staff, stores, models, bundles…") or st.session_state.pop("copilot_pending", None)
+    question = st.chat_input("Mesajını yaz… / Ask anything about your stores")
     if question:
+        import time
         with st.chat_message("user"):
             st.markdown(question)
         history = [{"role": m["role"], "content": m["content"]} for m in msgs if m.get("content")]
         msgs.append({"role": "user", "content": question})
         with st.chat_message("assistant", avatar=avatar):
-            with st.spinner(f"{AI_NAME} is checking the dashboard's data…"):
-                reply = get_copilot(key).ask(question, history)
-            msg = {"role": "assistant", "content": reply.get("answer") or "", "error": reply.get("error"),
-                   "tool_calls": reply.get("tool_calls"), "model": reply.get("model"),
-                   "unverified": reply.get("unverified_numbers"), "checks": reply.get("checks")}
-            _show_copilot_reply(msg)
+            slot = st.empty()
+            slot.markdown(TYPING_DOTS, unsafe_allow_html=True)
+            t0 = time.time()
+            reply = get_copilot(key).ask(question, history)
+            log_chat(question, reply, time.time() - t0)
+            msg = {"role": "assistant", "content": reply.get("body") or "", "source": reply.get("source"),
+                   "error": reply.get("error"), "unverified": reply.get("unverified_numbers")}
+            with slot.container():
+                _show_copilot_reply(msg)
         msgs.append(msg)
 
 

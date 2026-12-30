@@ -21,6 +21,7 @@ import os
 import re
 import sys
 import unicodedata
+from difflib import SequenceMatcher
 from functools import lru_cache
 from pathlib import Path
 
@@ -102,11 +103,18 @@ def _model_for(month: str):
     return model.fit(hist[_feature_cols()], hist.missed_80), hist
 
 
+_FOLD = str.maketrans({"ı": "i", "İ": "i", "æ": "ae", "Æ": "ae", "ø": "o", "Ø": "o", "å": "a", "Å": "a",
+                       "ß": "ss", "đ": "d", "Đ": "d", "ł": "l", "Ł": "l", "œ": "oe", "Œ": "oe", "þ": "th"})
+
+
 def _norm(text) -> str:
-    """Lower-case, Turkish letters folded (ı→i, ş→s, ç→c, ...), extra spaces removed."""
-    t = str(text).replace("ı", "i").replace("İ", "i")
-    t = unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode()
-    return re.sub(r"\s+", " ", t).strip().casefold()
+    """Case-insensitive, special letters folded (ı→i, ş→s, ç→c, ğ→g, ö→o, ü→u, æ→ae, ø→o, å→a, ...),
+    Turkish suffixes after an apostrophe dropped (Kadıköy'de → kadikoy), punctuation and extra spaces removed."""
+    t = str(text).translate(_FOLD)
+    t = unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode().casefold()
+    t = re.sub(r"['’`]\w*", "", t)                     # Bornova'nın → bornova
+    t = re.sub(r"[^\w\s]", " ", t)                    # hyphens, dots, commas → space
+    return re.sub(r"\s+", " ", t).strip()
 
 
 def _clean(obj):
@@ -143,22 +151,76 @@ def _month(month) -> tuple[str | None, dict | None]:
     return m, None
 
 
-def _find_one(query, table: pd.DataFrame, id_col: str, name_cols: list[str], what: str):
-    """Exact ID, exact name, then 'contains' match. Returns (row, None) or (None, error)."""
+def _ratio(a: str, b: str) -> float:
+    return SequenceMatcher(None, a, b).ratio()
+
+
+def _token_hit(q: str, name_tokens: list[str]) -> bool:
+    """A query word matches a name word exactly, or as its start (≥3 letters: 'brand' → 'brandt')."""
+    return any(t == q or (len(q) >= 3 and t.startswith(q)) for t in name_tokens)
+
+
+def _token_fuzzy(q: str, name_tokens: list[str]) -> float:
+    return max((_ratio(q, t) for t in name_tokens), default=0.0)
+
+
+FUZZY_CUTOFF = 0.8          # average per-word spelling similarity needed for a typo match
+
+
+def _match(query, table: pd.DataFrame, id_col: str, name_cols: list[str]) -> tuple[list[int], str]:
+    """Positions of matching rows and how they matched: 'id', 'exact', 'partial', 'typo' or 'none'.
+    Order: exact ID → exact full name → every query word in the name (any order: first name only,
+    first + middle, surname only, first + surname) → small typos (difflib)."""
     q = _norm(query)
-    ids = table[id_col].astype(str)
-    hit = table[ids.str.casefold() == str(query).strip().casefold()]
-    if hit.empty:
-        names = table[name_cols].astype(str).apply(lambda col: col.map(_norm))
-        hit = table[(names == q).any(axis=1)]
-        if hit.empty:
-            hit = table[names.apply(lambda col: col.str.contains(re.escape(q), regex=True)).any(axis=1)]
+    if not q:
+        return [], "none"
+    ids = table[id_col].astype(str).str.casefold().tolist()
+    hit = [i for i, x in enumerate(ids) if x == str(query).strip().casefold()]
+    if hit:
+        return hit, "id"
+    names = [[_norm(v) for v in table.iloc[i][name_cols].astype(str)] for i in range(len(table))]
+    hit = [i for i, ns in enumerate(names) if q in ns]
+    if hit:
+        return hit, "exact"
+    qt = q.split()
+    hit = [i for i, ns in enumerate(names) if any(all(_token_hit(w, n.split()) for w in qt) for n in ns)]
+    if hit:
+        return hit, "partial"
+    scores = []
+    for i, ns in enumerate(names):
+        per_word = max(sum(_token_fuzzy(w, n.split()) for w in qt) / len(qt) for n in ns)
+        whole = max(_ratio(q, n) for n in ns)
+        scores.append((max(per_word, whole), i))
+    scores.sort(reverse=True)
+    good = [(sc, i) for sc, i in scores if sc >= FUZZY_CUTOFF]
+    if not good:
+        return [], "none"
+    best = good[0][0]
+    return [i for sc, i in good if sc >= best - 0.05], "typo"         # near-ties → let the user choose
+
+
+def _closest(query, table: pd.DataFrame, name_cols: list[str], n: int = 3) -> list[str]:
+    q = _norm(query)
+    qt = q.split() or [q]
+    scored = []
+    for i in range(len(table)):
+        ns = [_norm(v) for v in table.iloc[i][name_cols].astype(str)]
+        sc = max(max(_ratio(q, x), sum(_token_fuzzy(w, x.split()) for w in qt) / len(qt)) for x in ns)
+        scored.append((sc, str(table.iloc[i][name_cols[0]])))
+    return [name for _, name in sorted(scored, reverse=True)[:n]]
+
+
+def _find_one(query, table: pd.DataFrame, id_col: str, name_cols: list[str], what: str):
+    """Returns (row, None) for one match, or (None, error) listing the matches (ask which one)
+    or, if nothing matches, 'not found' with the 3 closest names."""
+    hit, how = _match(query, table, id_col, name_cols)
     if len(hit) == 1:
-        return hit.iloc[0], None
+        return table.iloc[hit[0]], None
     if len(hit) > 1:
-        return None, _error(f"'{query}' matches {len(hit)} {what}s; which one?", hit[name_cols[0]].tolist()[:10])
-    close = [n for n in table[name_cols[0]].astype(str) if any(w in _norm(n) for w in q.split() if len(w) > 2)]
-    return None, _error(f"No {what} called '{query}'.", close[:10] or table[name_cols[0]].astype(str).tolist()[:10])
+        return None, _error(f"'{query}' matches {len(hit)} {what}s; ask the user which one they mean.",
+                            table.iloc[hit][name_cols[0]].astype(str).tolist()[:10])
+    return None, _error(f"Not found: no {what} called '{query}'. The 3 closest names are in 'suggestions'; "
+                        f"ask whether the user meant one of them.", _closest(query, table, name_cols))
 
 
 def _find_staff(name):
@@ -495,6 +557,56 @@ def what_if_prediction(name, extra_sales_tl, month="latest") -> dict:
                        "data/targets.csv", "models/output/early_warning_results.json (tuned settings, threshold)")})
 
 
+@lru_cache(maxsize=1)
+def _name_words() -> frozenset:
+    d = _data()
+    words = [w for n in d["staff"].full_name for w in _norm(n).split()]
+    words += [_norm(n.replace("Arçelik ", "")) for n in d["stores"].store_name]
+    return frozenset(w for w in words if len(w) >= 4)
+
+
+def mentions_known_name(text: str) -> bool:
+    """True if the text contains a word that is (or is spelled close to) a staff or store name.
+    Used as a safety net: the agent must not answer such a question without calling a tool."""
+    vocab = _name_words()
+    return any(w in vocab or any(_ratio(w, v) >= 0.85 for v in vocab)
+               for w in _norm(text).split() if len(w) >= 4)
+
+
+def find_entity(name: str) -> dict:
+    """Look a name up among staff, stores and models (case, spaces, special letters, partial names and
+    small typos are all handled). Use it first for any question that mentions a person, store or model."""
+    d = _data()
+    staff = d["staff"].merge(d["stores"][["store_id", "store_name"]], on="store_id")
+    stores = d["stores"].assign(district=lambda t: t.store_name.str.replace("Arçelik ", "", regex=False))
+    models = d["models"]
+    kinds = [("staff member", staff, "staff_id", ["full_name"],
+              lambda r: {"type": "staff member", "name": r.full_name, "staff_id": r.staff_id, "role": r.role,
+                         "store": r.store_name}),
+             ("store", stores, "store_id", ["store_name", "district"],
+              lambda r: {"type": "store", "name": r.store_name, "store_id": r.store_id, "city": r.city}),
+             ("model", models, "model_id", ["model_name"],
+              lambda r: {"type": "model", "name": r.model_name, "model_id": r.model_id, "brand": r.brand,
+                         "category": r.category})]
+    rank = {"id": 0, "exact": 1, "partial": 2, "typo": 3}
+    found = []
+    for what, table, id_col, cols, info in kinds:
+        hit, how = _match(name, table, id_col, cols)
+        found += [(rank[how], {**info(table.iloc[i]), "matched_by": how}) for i in hit]
+    src = ["data/staff.csv", "data/stores.csv", "data/models.csv"]
+    if not found:
+        close = [x for what, table, _, cols, _ in kinds for x in _closest(name, table, cols, 3)]
+        close = sorted(close, key=lambda x: -_ratio(_norm(name), _norm(x)))[:3]
+        return _clean({"query": name, "found": False, "message": f"Not found: '{name}' is not a staff member, "
+                       "store or model in the data. Closest names are in 'closest'.", "closest": close, "source": src})
+    best = min(r for r, _ in found)
+    matches = [m for r, m in found if r == best]
+    out = {"query": name, "found": True, "matches": matches, "source": src}
+    if len(matches) > 1:
+        out["note"] = f"{len(matches)} matches: ask the user which one they mean."
+    return _clean(out)
+
+
 def list_available_data() -> dict:
     """What the agent can ask about: stores, months, categories, files and fields, model outputs."""
     d = _data()
@@ -520,5 +632,5 @@ def list_available_data() -> dict:
         "source": _src(*files.keys(), "models/output/early_warning_results.json")})
 
 
-TOOLS = {f.__name__: f for f in [get_at_risk_staff, explain_salesperson, get_store_summary, compare_store_to_segment,
+TOOLS = {f.__name__: f for f in [find_entity, get_at_risk_staff, explain_salesperson, get_store_summary, compare_store_to_segment,
                                  top_models_and_bundles, compare_with_rival, what_if_prediction, list_available_data]}
