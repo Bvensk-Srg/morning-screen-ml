@@ -237,34 +237,43 @@ class Copilot:
     def _generate(self, contents, allow_tools: bool, force_tool: bool = False):
         """Call Gemini, falling back through FALLBACK_MODELS.
 
-        - quota used up (429), not available (404) or a rejected setting (400): next model at once
-        - overloaded (500/503/504) or a timeout: one retry after 2 s, then the next model
-        If every model fails, the error lists what each one said.
+        - daily quota used up (429 "PerDay"): the model is skipped until its quota resets, so no request
+          is wasted on it; other 429s, 404 and 400: next model at once
+        - overloaded (500/503/504) or a timeout: next model, and if every model failed, the overloaded
+          ones are tried again after 3 s, 6 s and 10 s (busy spikes usually pass within seconds)
+        If every model still fails, the error lists what each one said.
         """
-        candidates = [self.model] + [m for m in FALLBACK_MODELS if m != self.model]
-        failures = []
-        for model in candidates:
-            for attempt in range(2):
+        now = time.time()
+        self._exhausted = {m: t for m, t in getattr(self, "_exhausted", {}).items() if t > now}
+        candidates = [m for m in [self.model] + [m for m in FALLBACK_MODELS if m != self.model]
+                      if m not in self._exhausted]
+        failures, busy = [f"{m}: daily quota used up" for m in self._exhausted], []
+        for wait in (0, 3, 6, 10):
+            if wait:
+                if not busy:
+                    break
+                time.sleep(wait)
+                candidates, busy = busy, []
+            for model in candidates:
                 try:
                     resp = self.client.models.generate_content(model=model, contents=contents,
                                                                config=self._config(allow_tools, force_tool))
                     self.model = model                            # stick with the model that worked
                     return resp
                 except genai.errors.APIError as e:
-                    code = getattr(e, "code", None)
-                    if code in RETRYABLE and attempt == 0:
-                        time.sleep(2)
-                        continue
+                    code, text = getattr(e, "code", None), str(e)
+                    if code == 429 and "PerDay" in text:
+                        delay = re.search(r"retryDelay'?\"?:\s*'?\"?(\d+)s", text)
+                        self._exhausted[model] = time.time() + (int(delay.group(1)) if delay else 3600)
+                    elif code in RETRYABLE:
+                        busy.append(model)
+                    elif code not in SKIP_TO_NEXT:
+                        raise
                     failures.append(f"{model}: {code} {str(getattr(e, 'message', e))[:70]}")
-                    if code in RETRYABLE | SKIP_TO_NEXT:
-                        break
-                    raise
                 except Exception as e:                            # timeout / connection problem
-                    if attempt == 0:
-                        continue
+                    busy.append(model)
                     failures.append(f"{model}: {type(e).__name__}")
-                    break
-        raise RuntimeError("All Gemini models failed. " + " | ".join(failures))
+        raise RuntimeError("All Gemini models failed. " + " | ".join(failures[-6:]))
 
     def _run_tool_loop(self, contents, calls, results, force_tool: bool):
         """Let the model call tools (≤ max) until it answers. force_tool=True makes it call one first."""
