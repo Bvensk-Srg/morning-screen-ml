@@ -1059,10 +1059,27 @@ TYPING_DOTS = """<style>
 </style><div class="ss-typing"><span></span><span></span><span></span></div>"""
 
 
+AGENT_FILES = [Path(__file__).resolve().parent / "agent" / f for f in ("tools.py", "agent.py")]
+
+
+def _agent_version() -> tuple:
+    return tuple(f.stat().st_mtime_ns for f in AGENT_FILES if f.exists())
+
+
 @st.cache_resource(show_spinner=False)
+def _load_copilot(api_key: str, version: tuple):
+    """Build the agent. `version` = the agent files' timestamps: when Streamlit Cloud pulls new code it reruns
+    app.py but keeps already-imported modules in memory, so reload them, or the page and agent drift apart."""
+    import importlib
+    import agent.tools
+    import agent.agent
+    importlib.reload(agent.tools)            # runs only when the files changed (new cache key): pick up new code
+    importlib.reload(agent.agent)            # agent.agent imports agent.tools, so reload tools first
+    return agent.agent.Copilot(api_key)
+
+
 def get_copilot(api_key: str):
-    from agent.agent import Copilot          # imported lazily: the rest of the dashboard doesn't need it
-    return Copilot(api_key)
+    return _load_copilot(api_key, _agent_version())
 
 
 def log_chat(question: str, reply: dict, seconds: float) -> None:
@@ -1150,11 +1167,15 @@ def page_copilot():
             except Exception as exc:                       # never leave an empty bubble
                 reply = {"answer": None, "error": f"{type(exc).__name__}: {exc}"}
             log_chat(question, reply, time.time() - t0)
-            msg = {"role": "assistant", "content": reply.get("body") or "", "source": reply.get("source"),
+            body = reply.get("body") if "body" in reply else (reply.get("answer") or "")   # tolerate older agent code
+            msg = {"role": "assistant", "content": body, "source": reply.get("source"),
                    "error": reply.get("error"), "unverified": reply.get("unverified_numbers")}
+            # Save the answer BEFORE drawing it: if Streamlit starts a new run meanwhile (e.g. a brief
+            # reconnect on Streamlit Cloud during the wait), drawing stops here, but the next run
+            # redraws the chat from the saved history, answer included.
+            msgs.append(msg)
             with slot.container():
                 _show_copilot_reply(msg)
-        msgs.append(msg)
 
 
 # ---------------------------------------------------------------------------
